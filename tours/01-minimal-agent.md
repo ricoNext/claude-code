@@ -1,6 +1,14 @@
-# 第 1 章：50 行的最小 Agent
+# Hello Agent CLI - 1. 50 行实现最小 Agent CLI
 
-在这个章节，我们会实现一个能从命令行接受问题、调用 LLM、打印回复的最小程序。它是后续所有功能的地基，也是你第一次看到 Agent 的骨架。
+![](https://neptune-ipc.oss-cn-shenzhen.aliyuncs.com/img/20260420171836146.png)
+
+**Hello Agent CLI** 是一个生产级 Agent CLI 搭建的系列教程， 这个系列教程基于 [Claude Code](https://github.com/ricoNext/claude-code) 的源码，从零开始手把手教你如何搭建一个生产级可用的 Agent CLI 工具，并对比 Claude Code 的实现方式，帮助你理解 Agent CLI 工具的实现原理。
+
+喜欢的话， 可以关注一下这个合集， 我会持续更新这个系列教程。
+
+---
+
+在上个章节介绍了这个教程的定位，规划了这个教程的大纲， 在这个章节， 我们会实现一个能从命令行接受问题、调用 LLM、打印回复的最小程序。它是后续所有功能的地基，也是你第一次看到 Agent 的骨架。
 
 最终结果如下：
 
@@ -13,10 +21,8 @@ echo "用一句话解释闭包" | bun run src/index.ts -p
 
 ## 1.1 初始化项目
 
-第零章说"环境准备放在第一章"——现在就来做。
-
 ```bash
-mkdir myagent && cd myagent
+mkdir hello-agent-cli && cd hello-agent-cli
 
 # 初始化项目
 bun init -y
@@ -26,7 +32,7 @@ bun init -y
 
 ```json
 {
-  "name": "myagent",
+  "name": "hello-agent-cli",
   "version": "1.0.0",
   "type": "module",
   "scripts": {
@@ -35,30 +41,35 @@ bun init -y
 }
 ```
 
-然后安装本章唯一需要的依赖：
+然后安装本章唯一需要的依赖, 用来支持大模型调用
 
 ```bash
 bun add openai
 ```
 
-> **为什么用 `openai` 而不是 Anthropic SDK**：OpenAI SDK 支持 `baseURL` 参数，一行配置就能切换到任意 OpenAI 兼容接口——国内的通义千问、豆包、DeepSeek，或者本地的 Ollama，都走同一套代码。Claude Code 使用 `@anthropic-ai/sdk`，我们在第 24 章讲多云适配时会详细对比。
+> Anthropic SDK 的订购策略对国内用户不友好，所以本教程选择 OpenAI SDK。OpenAI SDK 支持 `baseURL` 参数，一行配置就能切换到任意 OpenAI 兼容接口——国内的通义千问、豆包、DeepSeek，或者本地的 Ollama，都走同一套代码。
 
 创建源码目录：
 
 ```bash
+#  创建 类型定义 目录
 mkdir -p src/types
 ```
+
+并将 `index.ts` 文件移动到 `src` 目录
 
 ---
 
 ## 1.2 类型定义
 
-先定义两个基础类型，整本教程都会用到：
+先定义两个基础类型，整个系列教程都会用到：
 
 ```typescript
 // src/types/message.ts
+// 定义消息角色
 export type Role = 'user' | 'assistant' | 'system'
 
+// 定义消息接口
 export interface Message {
   role: Role
   content: string
@@ -67,11 +78,13 @@ export interface Message {
 
 这两个类型非常简单，但它们代表了 LLM 对话的核心数据结构。后续我们会在这里加入工具调用结果、图片内容、token 计数等字段，但核心始终是 `role` + `content` 这对组合。
 
+关于角色的概念， 不熟悉的可以看 xx 这篇文章。
+
 ---
 
 ## 1.3 实现 index.ts
 
-现在写核心文件，目标是 50 行内完成所有逻辑：
+现在写核心文件：
 
 ```typescript
 // src/index.ts
@@ -134,7 +147,7 @@ async function main() {
 main()
 ```
 
-共 55 行（含空行和注释），是整个 `myagent` 的雏形。
+共 50 行左右的代码，是整个 `hello-agent-cli` 的雏形。
 
 ---
 
@@ -160,6 +173,7 @@ export MODEL=deepseek-chat
 echo "用一句话解释闭包" | bun run src/index.ts -p
 
 # 直接传参也可以
+export OPENAI_API_KEY=sk-...
 bun run src/index.ts "TypeScript 和 JavaScript 的核心区别是什么"
 ```
 
@@ -167,9 +181,8 @@ bun run src/index.ts "TypeScript 和 JavaScript 的核心区别是什么"
 
 ---
 
-## 1.5 代码解析：每一行都有意义
+## 1.5 代码解析
 
-这 55 行里有几个值得注意的设计：
 
 **`baseURL` 的灵活性**
 
@@ -216,46 +229,31 @@ try {
 
 ## 1.6 Claude Code 怎么做
 
-我们写了 55 行完成了 API 调用。Claude Code 的对应模块是 `src/services/api/claude.ts`，**3,420 行**。
+> [Claude Code 代码仓库](https://github.com/ricoNext/claude-code)
 
-这个数字不是堆砌——它反映的是生产环境里 LLM API 调用的真实复杂度。
+我们写了 50 行完成了 API 调用。Claude Code 这块的实现就复杂的多了，有 3420 行左右。这间接的反映了生产环境里 LLM API 调用的真实复杂度。
 
-**重试系统（`src/services/api/withRetry.ts`，822 行）**
+让我们看一下 Claude Code 在 调用 LLM API 外还实现了哪些功能。在后续的章节中我们也会逐步实现这些功能。
 
-Claude Code 把重试逻辑单独抽成一个 822 行的模块。它处理的不是简单的"失败了再试一次"，而是：
+**重试系统**
+
+Claude Code 把重试逻辑单独抽成一个模块。它处理的不是简单的"失败了再试一次"，而是有更复杂的逻辑：
 
 - **错误分类**：哪些错误值得重试（网络超时、5xx），哪些不值得（4xx 配置错误、余额不足）
 - **指数退避 + 抖动**：避免多个并发请求同时重试打垮服务器
 - **最大重试次数因场景不同**：正常请求 `maxRetries: 3`，验证 API Key 的请求 `maxRetries: 2`（因为快速失败更重要）
 
-```typescript
-// src/services/api/claude.ts，约第 545 行
-withRetry(
-  ...,
-  { maxRetries: 3 }
-)
-```
-
 **流式中断恢复**
 
 Claude Code 默认走流式 API（Streaming），边生成边显示。但流式连接可能在中途断开。当流式失败时，它会自动降级到非流式请求重试：
 
-```typescript
-// src/services/api/claude.ts，约第 797-815 行
-// 非流式降级的超时配置：接近 API 的 10 分钟上限
-function getNonstreamingFallbackTimeoutMs(): number { ... }
-
-// 流式失败时的 fallback 生成器
-function* nonstreamingFallback(...) { ... }
-```
-
 **多 Provider 适配**
 
-`claude.ts` 内部根据配置走不同的请求路径：Anthropic 直连、AWS Bedrock、Google Vertex、Azure。每条路径的认证方式、请求格式、响应处理都不同，但对上层暴露的接口完全一致。我们在第 24 章实现同样的抽象。
+Claude Code 内部根据配置走不同的请求路径：Anthropic 直连、AWS Bedrock、Google Vertex、Azure。每条路径的认证方式、请求格式、响应处理都不同，但对上层暴露的接口完全一致。我们在后面章节中会尝试实现同样的抽象。
 
 **Prompt Cache 控制**
 
-Claude Code 对系统提示词做了精细的缓存控制（`CacheScope`），避免重复发送相同的上下文。这在长对话场景下能节省 40-60% 的 Token 费用。我们在第 16 章上下文压缩时会涉及类似思路。
+Claude Code 对系统提示词做了精细的缓存控制（`CacheScope`），避免重复发送相同的上下文。这在长对话场景下能节省 40-60% 的 Token 费用。
 
 ---
 
@@ -280,10 +278,10 @@ Claude Code 对系统提示词做了精细的缓存控制（`CacheScope`），�
 
 1. **项目初始化**：`bun init` + 安装 `openai`
 2. **基础类型**：`Message`、`Role`
-3. **最小 Agent**：55 行，支持命令行传参和管道模式，兼容任何 OpenAI 兼容服务
-4. **Claude Code 对照**：理解为什么生产级 API 层是 3420 行而不是 55 行
+3. **最小 Agent**：50 行左右，支持命令行传参和管道模式，兼容任何 OpenAI 兼容服务
+4. **Claude Code 对照**：理解为什么生产级 API 层是 3420 行而不是 50 行左右
 
-现在这个工具能接受问题、得到回复——但每次只能单轮对话，没有流式输出，也没有工具调用能力。**下一章**：做一个真正的 CLI 入口——`--version` 毫秒响应、动态模块加载、子命令架构。
+现在这个工具能接受问题、得到回复——但每次只能单轮对话，没有流式输出，也没有工具调用能力。**后面的章节**：我们会逐步实现流式输出、工具调用、多轮对话、重试机制、Token 统计等功能。
 
 ```bash
 # 第 2 章完成后的效果
@@ -292,4 +290,4 @@ bun run src/index.ts --help      # 完整帮助文档
 bun run src/index.ts -p "问题"   # 管道模式
 ```
 
-**实战代码**：本章新增约 60 行（含类型文件）。
+[实战仓库](https://github.com/ricoNext/hello-agent-cli/tree/chapter-01)
